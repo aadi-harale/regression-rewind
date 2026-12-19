@@ -1,0 +1,11 @@
+{"timestamp":"2026-12-19T15:12:45.290Z","event":"smoke.start","mode":"crash"}
+{"timestamp":"2026-12-19T15:12:45.308Z","event":"workflow.checkpointed","phase":"after_superstep","completed":["input"],"next":["discover"]}
+{"timestamp":"2026-12-19T15:12:45.380Z","event":"model.called","id":"smoke-archaeologist"}
+{"timestamp":"2026-12-19T15:12:45.391Z","event":"workflow.checkpointed","phase":"after_superstep","completed":["input","discover"],"next":["verify"]}
+{"timestamp":"2026-12-19T15:12:45.391Z","event":"smoke.intentional_kill"}
+{"timestamp":"2026-12-19T15:12:49.099Z","event":"smoke.start","mode":"resume"}
+{"timestamp":"2026-12-19T15:12:49.163Z","event":"model.called","id":"smoke-guardian"}
+{"timestamp":"2026-12-19T15:12:49.178Z","event":"workflow.checkpointed","phase":"after_superstep","completed":["input","discover","verify"],"next":["final"]}
+{"timestamp":"2026-12-19T15:12:49.184Z","event":"workflow.checkpointed","phase":"after_superstep","completed":["input","discover","verify","final"],"next":[]}
+{"timestamp":"2026-12-19T15:12:49.185Z","event":"workflow.checkpointed","phase":"finished","completed":["input","discover","verify","final"],"next":[]}
+{"timestamp":"2026-12-19T15:12:49.185Z","event":"smoke.completed","status":"succeeded","output":"verification: fixture-only"}

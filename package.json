@@ -1,0 +1,26 @@
+{
+  "name": "regression-rewind",
+  "version": "0.1.0",
+  "description": "Overnight regression test discovery and evidence-based verification.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "smoke:omega": "node --test test/omega-checkpoint.test.mjs"
+  },
+  "keywords": [
+    "omega",
+    "tirion",
+    "regression-testing"
+  ],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@future-agi/omega-core": "1.5.0",
+    "@future-agi/omega-memory": "1.5.0",
+    "@future-agi/omega-sdk": "1.5.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

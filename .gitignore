@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.omega/
+.rewind/
+worktrees/
+coverage/
+.sonar/
+.scannerwork/
+runs/*
+!runs/README.md
+*.tmp
+*.log
+.DS_Store
