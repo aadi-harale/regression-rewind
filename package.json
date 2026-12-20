@@ -4,7 +4,8 @@
   "description": "Overnight regression test discovery and evidence-based verification.",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "smoke:omega": "node --test test/omega-checkpoint.test.mjs"
+    "smoke:omega": "node --test test/omega-checkpoint.test.mjs",
+    "rewind": "node scripts/run-rewind.mjs"
   },
   "keywords": [
     "omega",

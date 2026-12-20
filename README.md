@@ -4,26 +4,27 @@
 engineering team that investigates historical bug fixes, discovers missing regression
 protection and proposes tests with reproducible evidence.
 
-## Status — initial engineering preflight
+## Status — local implementation, live investigation pending
 
-This is a new project created on December 19, 2026. It is not a completed or
-six-hour-validated submission.
+The repository has a local CLI, historical candidate scanner, candidate verifier,
+JSONL evidence logger, Omega workflow and durable memory/scheduler components. The
+Node test suite covers these paths with fixtures and scripted providers. A scripted
+Omega call is test evidence, not proof of live model reasoning, Tirion authentication,
+or a discovered gap in an authorized target.
 
-- [x] Published Omega core, SDK and memory dependencies installed and pinned.
-- [x] Two scripted Omega agent steps exercised a disk checkpoint and real process kill.
-- [x] A pinned public upstream bug was replayed against three revisions as a positive control.
-- [ ] Authenticate Tirion and configure an Omega live model.
-- [ ] Build live agent collaboration, test generation and gap discovery primarily using Tirion.
-- [ ] Verify independent candidate gaps on an authorized target repository.
-- [ ] Implement sandboxed verifier, persistent task identity, supervised Tirion worker,
-  scheduling, quality gate and draft-PR reconciliation.
-- [ ] Connect SonarQube Cloud and verify the real quality gate; never weaken it.
-- [ ] Run a real uninterrupted six-hour shift and separate pull-the-plug demo.
+- [x] Published Omega core, SDK and memory dependencies are pinned.
+- [x] Scripted Omega checkpoint/recovery and scheduler behavior are covered by tests.
+- [x] Candidate verification requires the same test bytes and genuine deterministic
+  assertion-failure/pass/pass evidence, with healthy baselines and repeats.
+- [ ] Confirm an explicitly authorized target and live Omega provider configuration.
+- [ ] Verify actual live Omega and Tirion calls and a generated test on that target.
+- [ ] Add a disposable OS-level isolation boundary before executing untrusted target code;
+  Git clones/worktrees and environment-variable filtering are not security sandboxes.
+- [ ] Connect SonarQube Cloud and report only a real analysis of the exact candidate commit.
+- [ ] Run a real uninterrupted six-hour shift and a separate crash demonstration.
 
-The preflight uses a scripted provider intentionally: this tests the actual installed
-Omega workflow APIs, not live reasoning or completed regression remediation.
-The upstream positive control is a documented historical bug already covered by
-upstream tests; it is not a discovered testing gap.
+The positive control is an already-protected historical bug, not a discovered testing gap.
+No SonarQube pass or six-hour run is claimed.
 
 ## Quick start
 
@@ -36,23 +37,34 @@ npm ci
 npm test
 ```
 
-The test suite checks the public SDK and memory exports, followed by a two-agent
-keyless Omega workflow in a child process. It kills the child with SIGKILL after
-the first completed step and resumes with the saved on-disk checkpoint.
-The test verifies both scripted model calls occurred exactly once. The runtime's
-post-step checkpoint is not a promise of exactly-once external side effects;
-the production publisher must reconcile operations using stable identities.
+The suite checks published SDK/memory exports, two scripted Omega agent steps,
+process interruption/recovery, scheduler deduplication, policy enforcement and
+candidate verification. The scripted calls are not live model calls. The workflow
+checkpoint is not an exactly-once guarantee for external effects; any future
+publisher must reconcile stable operation identities.
 
-### Start with Tirion
+### Configure and use the CLI
 
-1. Follow [Tirion's official setup guide](https://www.tirioncode.com/docs/) to install
-   and authenticate with your chosen model provider. Do not transmit credentials in chat.
-2. Copy .env.example to .env only for locally configured runtime values.
-3. Launch `tirion --mode plan` in this repository.
-4. Ask Tirion to read AGENTS.md and docs/IMPLEMENTATION_PLAN.md. Have it plan and
-   implement milestone one, then run the checks before making commits.
-5. Connect the public repository to SonarQube Cloud using the event's unmodified
-   quality gate. Do not report a pass until a real analysis is complete.
+1. Install and authenticate Tirion locally using its official setup guide. Do not
+   put credentials in chat or pass provider/GitHub/Sonar tokens to target code.
+2. Copy `.env.example` to `.env`; configure `OMEGA_MODEL` and its matching provider
+   key, an absolute `REWIND_REPO_PATH`, and `REWIND_ALLOWED_REPO_ROOTS`. The allowed
+   roots setting is a required explicit path allowlist for `scan` and `validate`.
+3. Inspect commands and local readiness (the report contains no credential values):
+
+   ```sh
+   npm run rewind -- help
+   npm run rewind -- check-config
+   ```
+
+4. `scan` prints candidate metadata only. `workflow` makes live Omega calls. `validate`
+   reads a candidate test file and executes it against scratch checkouts of the buggy,
+   fixed and current revisions; use only an authorized target and a disposable OS-level
+   isolation boundary. The current implementation does not provide that security
+   boundary, so do not use it to execute untrusted target code until one is configured.
+5. `report` summarizes JSONL evidence. SonarQube and PR publication are not wired as
+   passing/ready operations; publishing remains disabled and no quality result is
+   inferred from configuration.
 
 For a short local preflight run with persistent logs:
 
@@ -65,6 +77,24 @@ node scripts/omega-checkpoint-smoke.mjs resume runs/example
 Use a fresh run directory each time. The preflight is a controlled crash test,
 not the qualifying unattended overnight run. See docs/checkpoint-preflight.jsonl
 for an actual sanitized preflight trace.
+
+## CLI commands
+
+Run `npm run rewind -- <command> [flags]` or `node scripts/run-rewind.mjs <command>`:
+
+| Command | Purpose |
+| --- | --- |
+| `check-config` | Report model, target, allowlist, run directory, and Sonar configuration readiness. |
+| `scan --repo PATH [--ref REF] [--limit N]` | Inspect single-parent historical fix candidates; requires the explicit path allowlist. |
+| `workflow [--summary TEXT] [--run-id ID] [--resume]` | Run/resume the live Omega Archaeologist → Guardian workflow and save a checkpoint. |
+| `validate --fix-sha SHA --test-path REL --test-file PATH [--repo PATH]` | Replay a candidate through baseline checks, identical-test checks, and deterministic revision triplet verification. |
+| `report [--events PATH]` | Summarize a JSONL event file. |
+| `help` | Print command usage. |
+
+`check-config` reports when isolated target execution or real SonarQube analysis is
+not integrated; it cannot turn either into a pass. `validate` is intentionally blocked
+until an OS-level isolated executor is integrated. A successful `workflow` is not
+candidate verification, and a `validate` result is not a SonarQube result.
 
 ## Architecture (planned)
 
