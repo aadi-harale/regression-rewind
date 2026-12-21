@@ -18,6 +18,18 @@ test('classifyTirionExit treats exit 75 and timeout as retryable and others as n
   assert.equal(classifyTirionExit({ exitCode: 130 }).retryable, false);
 });
 
+test('runSupervisedTirionWorker refuses host execution when no isolated executor is supplied', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rewind-tirion-blocked-'));
+  try {
+    const out = await runSupervisedTirionWorker({ prompt: 'Write a test', scratchDir: dir });
+    assert.equal(out.ok, false);
+    assert.equal(out.status, 'blocked');
+    assert.equal(out.reason, 'tirion_os_isolated_executor_unavailable');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('runSupervisedTirionWorker accepts valid JSON result with clean new test file', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'rewind-tirion-ok-'));
   mkdirSync(join(dir, 'src'), { recursive: true });

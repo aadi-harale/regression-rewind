@@ -134,3 +134,21 @@ Concrete remaining steps:
    pending analysis as a pass.
 
 No target lint rules were weakened, and no SonarQube pass is claimed.
+
+## Docker target-test executor milestone
+
+The pinned test runtime is `docker.io/library/node:24.16.0-bookworm-slim@sha256:2c87ef9bd3c6a3bd4b472b4bec2ce9d16354b0c574f736c476489d09f560a203` (official Docker Hub `library/node` index digest: https://hub.docker.com/layers/library/node/24.16.0-bookworm-slim/images/sha256-1df790a7d590f617d0d3c2cd84cbe18b5400ff972dd9701670f7e5a4f1634e52). Docker was not installed on this host, so the image could not be pulled or locally inspected, and no target test ran in a container.
+
+The project now has a Docker-only target test executor. It accepts only `node:test` or installed Vitest, passes arguments without a shell, mounts only the checkout read-only, disables networking, uses a read-only container root with a small no-exec `/tmp`, drops capabilities, sets resource limits, passes no credentials, uses `--pull=never`, and forcibly removes a named container after a timeout. The verifier refuses to run target tests without an executor; it does not fall back to host execution. Its existing fixture tests explicitly use a test-only host executor for their generated local fixture repositories.
+
+Authenticated Tirion remains blocked: no Tirion OCI image or credential-safe provider-only egress broker is approved. `runSupervisedTirionWorker` now returns blocked when no executor is supplied, and CLI `validate` remains blocked even if the Docker test runtime becomes available. Local steps still needed:
+
+1. Install Docker Desktop or another Docker CLI connected to the local default engine; do not use a remote Docker context.
+2. Pull and inspect the exact pinned Node image above locally. The executor itself never pulls an image and refuses to run if this digest is not present.
+3. Select and provision a Tirion OCI image plus a provider-only egress/credential broker that cannot expose credentials to Tirion tools or target code. No provider credentials are forwarded by the Docker target-test executor.
+4. Configure `OMEGA_MODEL` and its matching provider credential only in the approved local secret store, then verify a genuine live Omega call.
+5. Implement and configure a real SonarQube scanner/API integration and credentials; no analysis or quality pass is claimed.
+
+Final verification after all code changes: `npm.cmd test` ran outside the Tirion shell sandbox — **40 passed, 0 failed, 0 skipped**. The suite included Docker executor policy tests; no Docker runtime or container was available, so no target code was executed in a container. The executor tests used a fake runtime runner to verify argument construction, policy refusal, credential removal, no-network/read-only flags, and timeout cleanup. The verifier's test-only host executor is used only for generated local fixture repositories, never as a production fallback.
+
+The actual `node scripts/run-rewind.mjs check-config` result was exit 2: target path and allowlist are unset; `OMEGA_MODEL` is unset; Docker reports `docker_cli_missing`; authenticated Tirion isolation and Sonar analysis are blocked/not integrated; Sonar organization, project key, and token are unset. `node scripts/run-rewind.mjs validate` exited 1 with `Authenticated Tirion isolation is not integrated; the Docker target-test executor alone does not satisfy the validate gate.`

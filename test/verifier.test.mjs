@@ -1,16 +1,31 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { promisify } from 'node:util';
 import { verifySingleParentFixRevisions } from '../src/git-revisions.mjs';
 import {
   classifyTestOutcome,
   createValidationSummary,
   evaluateRevisionTriplet,
+  runTestCommand,
   verifyCandidate
 } from '../src/verifier.mjs';
+
+const execFileAsync = promisify(execFile);
+const fixtureOnlyHostExecutor = {
+  runTest({ command, args, cwd, timeoutMs, env }) {
+    return execFileAsync(command, args, {
+      cwd,
+      timeout: timeoutMs,
+      env,
+      maxBuffer: 16 * 1024 * 1024,
+      windowsHide: true
+    });
+  }
+};
 
 function git(cwd, args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true }).trim();
@@ -95,6 +110,12 @@ test('evaluateRevisionTriplet enforces deterministic fail/pass/pass and rejects 
   );
 });
 
+test('runTestCommand refuses to execute target tests without an isolated executor', async () => {
+  const result = await runTestCommand({ cwd: process.cwd(), runner: 'node:test' });
+  assert.equal(result.status, 'SETUP_FAILURE');
+  assert.equal(result.reason, 'os_isolated_executor_unavailable');
+});
+
 test('verifyCandidate accepts genuine deterministic fail/pass/pass regression test', async () => {
   const repo = createFixtureRepo();
   try {
@@ -113,6 +134,7 @@ test('verifyCandidate accepts genuine deterministic fail/pass/pass regression te
       candidateTestPath: 'test/regression-clamp.test.mjs',
       candidateTestContent: candidateTest,
       runner: 'node:test',
+      testExecutor: fixtureOnlyHostExecutor,
       repeatCount: 2
     });
 
@@ -143,7 +165,8 @@ test('verifyCandidate rejects no-effect test (pass/pass/pass)', async () => {
       fixSha: repo.fixSha,
       candidateTestPath: 'test/no-effect.test.mjs',
       candidateTestContent: "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\ntest('always passes', () => { assert.equal(1, 1); });\n",
-      runner: 'node:test'
+      runner: 'node:test',
+      testExecutor: fixtureOnlyHostExecutor
     });
     assert.equal(res.status, 'rejected');
     assert.equal(res.reason, 'no_effect_test_pass_pass_pass');
@@ -160,7 +183,8 @@ test('verifyCandidate rejects already-protected bug when fix commit tests catch 
       fixSha: repo.fixSha,
       candidateTestPath: 'test/dup-regression.test.mjs',
       candidateTestContent: "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { clampNonNegative } from '../src/math.mjs';\ntest('dup', () => { assert.equal(clampNonNegative(-1), 0); });\n",
-      runner: 'node:test'
+      runner: 'node:test',
+      testExecutor: fixtureOnlyHostExecutor
     });
     assert.equal(res.status, 'rejected');
     assert.equal(res.reason, 'already_protected_by_existing_fix_tests');
@@ -178,7 +202,8 @@ test('verifyCandidate returns inconclusive on compile error and unhealthy baseli
       fixSha: repo.fixSha,
       candidateTestPath: 'test/syntax-err.test.mjs',
       candidateTestContent: 'import { broken from "nowhere";\n',
-      runner: 'node:test'
+      runner: 'node:test',
+      testExecutor: fixtureOnlyHostExecutor
     });
     assert.equal(syntaxRes.status, 'inconclusive');
     assert.match(syntaxRes.reason, /COMPILE_ERROR/);
@@ -188,7 +213,8 @@ test('verifyCandidate returns inconclusive on compile error and unhealthy baseli
       fixSha: brokenRepo.fixSha,
       candidateTestPath: 'test/regression-clamp.test.mjs',
       candidateTestContent: "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { clampNonNegative } from '../src/math.mjs';\ntest('r', () => { assert.equal(clampNonNegative(-5), 0); });\n",
-      runner: 'node:test'
+      runner: 'node:test',
+      testExecutor: fixtureOnlyHostExecutor
     });
     assert.equal(unhealthyRes.status, 'inconclusive');
     assert.match(unhealthyRes.reason, /baseline_suite_unhealthy_on_current/);

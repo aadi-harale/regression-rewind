@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { loadConfig, validateAuthorizedRepoPath } from '../src/config.mjs';
 import { discoverFixCandidates } from '../src/git-revisions.mjs';
 import { JsonlLogger, readJsonlEvents, summarizeEvents } from '../src/logging.mjs';
+import { probeDockerTestRuntime } from '../src/docker-test-policy.mjs';
 import { OutcomeMemoryStore } from '../src/memory.mjs';
 import { ProviderConfigurationError } from '../src/omega-providers.mjs';
 import { createValidationSummary, verifyCandidate } from '../src/verifier.mjs';
@@ -11,7 +12,7 @@ import { runAgentHandoffWorkflow } from '../src/workflow.mjs';
 const TARGET_EXECUTION_ISOLATION = Object.freeze({
   configured: false,
   status: 'blocked',
-  reason: 'No OS-level isolated target executor is integrated; disposable Git checkouts are not a security boundary.'
+  reason: 'Authenticated Tirion isolation is not integrated; the Docker target-test executor alone does not satisfy the validate gate.'
 });
 
 const SONAR_ANALYSIS = Object.freeze({
@@ -78,6 +79,7 @@ function validateRunId(value) {
 }
 
 async function cmdCheckConfig(config) {
+  const targetTestExecutor = probeDockerTestRuntime();
   const report = {
     repoPathConfigured: Boolean(config.repoPath),
     allowedRepoRootsConfigured: config.allowedRoots.length > 0,
@@ -88,6 +90,12 @@ async function cmdCheckConfig(config) {
     modelProvider: config.providerStatus,
     sonar: { ...config.sonar, analysis: SONAR_ANALYSIS },
     targetExecutionIsolation: TARGET_EXECUTION_ISOLATION,
+    targetTestExecutor,
+    tirionExecution: {
+      configured: false,
+      status: 'blocked',
+      reason: 'No Tirion OCI image or credential-safe provider egress broker is approved.'
+    },
     hasGithubToken: config.hasGithubToken,
     blockers: []
   };
@@ -99,6 +107,9 @@ async function cmdCheckConfig(config) {
   }
   if (!config.providerStatus.configured) {
     report.blockers.push(config.providerStatus.reason);
+  }
+  if (!targetTestExecutor.available) {
+    report.blockers.push(`Docker target-test executor unavailable: ${targetTestExecutor.reason}`);
   }
   if (!TARGET_EXECUTION_ISOLATION.configured) {
     report.blockers.push(TARGET_EXECUTION_ISOLATION.reason);

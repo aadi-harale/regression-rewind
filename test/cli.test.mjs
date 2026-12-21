@@ -61,14 +61,19 @@ test('check-config reports that target isolation and Sonar analysis are unavaila
   const report = JSON.parse(result.stdout);
   assert.equal(report.targetExecutionIsolation.configured, false);
   assert.equal(report.targetExecutionIsolation.status, 'blocked');
-  assert.match(report.targetExecutionIsolation.reason, /OS-level isolated target executor/);
+  assert.match(report.targetExecutionIsolation.reason, /Authenticated Tirion isolation/);
+  assert.equal(report.tirionExecution.configured, false);
+  assert.equal(report.tirionExecution.status, 'blocked');
+  assert.match(report.tirionExecution.reason, /OCI image or credential-safe provider egress broker/);
+  assert.equal(report.targetTestExecutor.status === 'ready' || report.targetTestExecutor.status === 'blocked', true);
+  assert.match(report.targetTestExecutor.image, /node:24\.16\.0-bookworm-slim@sha256:/);
   assert.equal(report.sonar.analysis.integrated, false);
   assert.equal(report.sonar.analysis.status, 'not_run');
   assert.match(report.sonar.analysis.reason, /does not invoke a SonarQube scanner or API/);
 });
 
-test('CLI refuses target verification until an isolated executor is integrated', () => {
+test('CLI refuses target verification until authenticated Tirion isolation is integrated', () => {
   const result = runCli(['validate']);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /validate is blocked: No OS-level isolated target executor/);
+  assert.match(result.stderr, /validate is blocked: Authenticated Tirion isolation is not integrated/);
 });

@@ -18,8 +18,12 @@ or a discovered gap in an authorized target.
   assertion-failure/pass/pass evidence, with healthy baselines and repeats.
 - [ ] Confirm an explicitly authorized target and live Omega provider configuration.
 - [ ] Verify actual live Omega and Tirion calls and a generated test on that target.
-- [ ] Add a disposable OS-level isolation boundary before executing untrusted target code;
-  Git clones/worktrees and environment-variable filtering are not security sandboxes.
+- [x] Add a Docker-only target-test executor policy: pinned Node image, no network or
+  credentials, read-only workspace mount, allowlisted Node test runners, and bounded
+  container cleanup. The executor is not locally available until Docker and its pinned
+  image are installed.
+- [ ] Integrate authenticated Tirion through an approved OCI image and credential-safe,
+  provider-only egress broker. Until then the standalone CLI keeps `validate` blocked.
 - [ ] Connect SonarQube Cloud and report only a real analysis of the exact candidate commit.
 - [ ] Run a real uninterrupted six-hour shift and a separate crash demonstration.
 
@@ -57,11 +61,12 @@ publisher must reconcile stable operation identities.
    npm run rewind -- check-config
    ```
 
-4. `scan` prints candidate metadata only. `workflow` makes live Omega calls. `validate`
-   reads a candidate test file and executes it against scratch checkouts of the buggy,
-   fixed and current revisions; use only an authorized target and a disposable OS-level
-   isolation boundary. The current implementation does not provide that security
-   boundary, so do not use it to execute untrusted target code until one is configured.
+4. `scan` prints candidate metadata only. `workflow` makes live Omega calls. The
+   target-test executor uses `docker.io/library/node:24.16.0-bookworm-slim@sha256:2c87ef9bd3c6a3bd4b472b4bec2ce9d16354b0c574f736c476489d09f560a203` with no network,
+   a read-only checkout mount, and no target credentials. Docker is not installed here,
+   so the pinned image has not been locally inspected or run. `validate` remains blocked
+   until a credential-safe isolated Tirion executor is integrated too; target tests are
+   never run on the host as a fallback.
 5. `report` summarizes JSONL evidence. SonarQube and PR publication are not wired as
    passing/ready operations; publishing remains disabled and no quality result is
    inferred from configuration.
@@ -91,10 +96,12 @@ Run `npm run rewind -- <command> [flags]` or `node scripts/run-rewind.mjs <comma
 | `report [--events PATH]` | Summarize a JSONL event file. |
 | `help` | Print command usage. |
 
-`check-config` reports when isolated target execution or real SonarQube analysis is
-not integrated; it cannot turn either into a pass. `validate` is intentionally blocked
-until an OS-level isolated executor is integrated. A successful `workflow` is not
-candidate verification, and a `validate` result is not a SonarQube result.
+`check-config` reports Docker target-test runtime/image readiness separately from
+authenticated Tirion isolation and real SonarQube analysis. The first is implemented as
+a source-level Docker executor but remains unavailable until Docker and the pinned image
+are present. `validate` stays blocked until both target execution and authenticated
+Tirion isolation are available. A successful `workflow` is not candidate verification,
+and a `validate` result is not a SonarQube result.
 
 ## Architecture (planned)
 

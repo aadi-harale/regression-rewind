@@ -1,7 +1,5 @@
-import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { promisify } from 'node:util';
 import { createSanitizedChildEnv, validateAuthorizedRepoPath } from './config.mjs';
 import {
   cleanupScratchCheckout,
@@ -19,8 +17,6 @@ import {
   verifyIdenticalTestFingerprints,
   verifyWorkspacePolicy
 } from './policy.mjs';
-
-const execFileAsync = promisify(execFile);
 
 const COMPILE_ERROR_PATTERNS = [
   /\bSyntaxError:/,
@@ -139,7 +135,8 @@ export async function runTestCommand({
   runner = 'node:test',
   testFiles = [],
   timeoutMs = 60_000,
-  env = process.env
+  env = process.env,
+  executor = null
 }) {
   const startedAt = Date.now();
   const invocation = buildRunnerInvocation({ cwd, runner, testFiles });
@@ -153,14 +150,27 @@ export async function runTestCommand({
       stderr: ''
     };
   }
+  if (!executor || typeof executor.runTest !== 'function') {
+    return {
+      status: 'SETUP_FAILURE',
+      reason: 'os_isolated_executor_unavailable',
+      exitCode: null,
+      timedOut: false,
+      elapsedMs: Date.now() - startedAt,
+      stdout: '',
+      stderr: ''
+    };
+  }
   const cleanEnv = createSanitizedChildEnv(env);
   try {
-    const { stdout, stderr } = await execFileAsync(invocation.command, invocation.args, {
+    const { stdout, stderr } = await executor.runTest({
       cwd,
-      timeout: timeoutMs,
-      env: cleanEnv,
-      maxBuffer: 16 * 1024 * 1024,
-      windowsHide: true
+      runner,
+      testFiles,
+      timeoutMs,
+      command: invocation.command,
+      args: invocation.args,
+      env: cleanEnv
     });
     const classified = classifyTestOutcome({ exitCode: 0, stdout, stderr, timedOut: false, runner });
     return {
@@ -174,7 +184,18 @@ export async function runTestCommand({
   } catch (error) {
     const stdout = typeof error.stdout === 'string' ? error.stdout : '';
     const stderr = typeof error.stderr === 'string' ? error.stderr : '';
-    const timedOut = Boolean(error.killed && error.signal === 'SIGTERM') || error.code === 'ETIMEDOUT';
+    if (error.isolationSetupFailure) {
+      return {
+        status: 'SETUP_FAILURE',
+        reason: error.reason || 'isolated_executor_unavailable',
+        exitCode: null,
+        timedOut: false,
+        elapsedMs: Date.now() - startedAt,
+        stdout: truncateOutput(stdout),
+        stderr: truncateOutput(stderr)
+      };
+    }
+    const timedOut = Boolean(error.timedOut) || Boolean(error.killed && error.signal === 'SIGTERM') || error.code === 'ETIMEDOUT';
     const spawnError = typeof error.code === 'string' && !timedOut ? error : null;
     const exitCode = typeof error.code === 'number' ? error.code : null;
     const classified = classifyTestOutcome({
@@ -189,6 +210,7 @@ export async function runTestCommand({
       ...classified,
       exitCode,
       timedOut,
+      cleanupFailed: Boolean(error.cleanupFailed),
       elapsedMs: Date.now() - startedAt,
       stdout: truncateOutput(stdout),
       stderr: truncateOutput(stderr)
@@ -252,6 +274,7 @@ export async function verifyCandidate({
   checkExistingCoverage = true,
   setupDeps = null,
   allowedTestPatterns,
+  testExecutor = null,
   env = process.env,
   logger = null,
   taskId = null
@@ -336,7 +359,8 @@ export async function verifyCandidate({
           runner,
           testFiles: [],
           timeoutMs: suiteTimeoutMs,
-          env
+          env,
+          executor: testExecutor
         });
         baselineSuites[label] = suiteRes;
         logger?.log({
@@ -385,7 +409,8 @@ export async function verifyCandidate({
             runner,
             testFiles: copiedPaths,
             timeoutMs: testTimeoutMs,
-            env
+            env,
+            executor: testExecutor
           });
           existingCoverage = {
             checked: true,
@@ -475,7 +500,8 @@ export async function verifyCandidate({
         runner,
         testFiles: [normalizedTestPath],
         timeoutMs: testTimeoutMs,
-        env
+        env,
+        executor: testExecutor
       });
       primaryRuns[label] = run;
       logger?.log({
@@ -498,7 +524,8 @@ export async function verifyCandidate({
             runner,
             testFiles: [normalizedTestPath],
             timeoutMs: testTimeoutMs,
-            env
+            env,
+            executor: testExecutor
           });
           repeatRuns.push({ revision: label, pass, ...rep });
           logger?.log({

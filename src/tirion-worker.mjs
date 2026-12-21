@@ -1,16 +1,12 @@
-import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { promisify } from 'node:util';
 import { createSanitizedChildEnv } from './config.mjs';
 import {
   quarantineFiles,
   snapshotDirectoryHashes,
   verifyWorkspacePolicy
 } from './policy.mjs';
-
-const execFileAsync = promisify(execFile);
 
 export const CANDIDATE_OUTPUT_SCHEMA = Object.freeze({
   type: 'object',
@@ -93,14 +89,6 @@ export function parseTirionResultFile(resultFilePath) {
   return { ok: true, result: parsed };
 }
 
-function defaultExecRunner(command, args, options) {
-  return execFileAsync(command, args, {
-    ...options,
-    maxBuffer: 16 * 1024 * 1024,
-    windowsHide: true
-  });
-}
-
 /**
  * Supervises an authenticated headless Tirion invocation inside a designated scratch checkout.
  * - Uses argument array (no shell interpolation)
@@ -118,7 +106,7 @@ export async function runSupervisedTirionWorker({
   timeoutSec = 300,
   env = process.env,
   extraEnvAllowlist = [],
-  execRunner = defaultExecRunner
+  execRunner = null
 }) {
   if (!prompt || typeof prompt !== 'string') {
     throw new Error('runSupervisedTirionWorker requires a prompt string.');
@@ -128,6 +116,15 @@ export async function runSupervisedTirionWorker({
   }
 
   const startedAt = Date.now();
+  if (typeof execRunner !== 'function') {
+    return {
+      ok: false,
+      status: 'blocked',
+      retryable: false,
+      reason: 'tirion_os_isolated_executor_unavailable',
+      elapsedMs: Date.now() - startedAt
+    };
+  }
   const metaDir = mkdtempSync(join(tmpdir(), 'rewind-tirion-meta-'));
   const resultFile = join(metaDir, 'result.json');
   const schemaFile = join(metaDir, 'schema.json');
