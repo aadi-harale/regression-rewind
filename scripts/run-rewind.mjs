@@ -8,6 +8,7 @@ import { OutcomeMemoryStore } from '../src/memory.mjs';
 import { ProviderConfigurationError } from '../src/omega-providers.mjs';
 import { createValidationSummary, verifyCandidate } from '../src/verifier.mjs';
 import { runAgentHandoffWorkflow } from '../src/workflow.mjs';
+import { runSonarAnalysis } from '../src/sonarqube.mjs';
 
 const TARGET_EXECUTION_ISOLATION = Object.freeze({
   configured: false,
@@ -16,9 +17,9 @@ const TARGET_EXECUTION_ISOLATION = Object.freeze({
 });
 
 const SONAR_ANALYSIS = Object.freeze({
-  integrated: false,
+  integrated: true,
   status: 'not_run',
-  reason: 'The CLI does not invoke a SonarQube scanner or API; configuration alone is not a quality result.'
+  reason: 'The SonarScanner and exact-analysis quality-gate API integration is available; no live analysis has been run.'
 });
 
 const USAGE = `Regression Rewind CLI
@@ -31,6 +32,8 @@ Commands:
                                 Run or resume the live Omega Archaeologist -> Guardian workflow
   validate --fix-sha SHA --test-path REL --test-file PATH [--repo PATH]
                                 Replay one identical candidate test on buggy/fixed/current revisions
+  sonar [--repo PATH] [--commit SHA]
+                                Analyze a pinned commit and retrieve its exact quality gate
   report [--events PATH]        Summarize a JSONL event log
   help                          Show this help
 
@@ -184,6 +187,20 @@ async function cmdValidate(config, flags) {
   if (result.status !== 'verified') process.exitCode = 1;
 }
 
+async function cmdSonar(config, flags) {
+  const repoPath = resolveAuthorizedRepoPath(flags.repo || config.repoPath, config);
+  const result = await runSonarAnalysis({
+    repoPath,
+    sonar: config.sonar,
+    commitSha: flags.commit || null,
+    env: config.rawEnv,
+    scannerBin: config.sonar.scannerBin,
+    gateTimeoutSec: config.sonar.qualityGateTimeoutSec
+  });
+  console.log(JSON.stringify(result, null, 2));
+  if (result.status !== 'passed') process.exitCode = 1;
+}
+
 async function cmdWorkflow(config, flags) {
   const runId = validateRunId(flags['run-id'] || `wf-${Date.now()}`);
   const runDir = join(config.runDir, runId);
@@ -250,6 +267,9 @@ if (command === 'help' || command === '--help' || command === undefined || flags
         break;
       case 'workflow':
         await cmdWorkflow(config, flags);
+        break;
+      case 'sonar':
+        await cmdSonar(config, flags);
         break;
       case 'report':
         cmdReport(config, flags);

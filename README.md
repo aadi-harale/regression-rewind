@@ -93,15 +93,17 @@ Run `npm run rewind -- <command> [flags]` or `node scripts/run-rewind.mjs <comma
 | `scan --repo PATH [--ref REF] [--limit N]` | Inspect single-parent historical fix candidates; requires the explicit path allowlist. |
 | `workflow [--summary TEXT] [--run-id ID] [--resume]` | Run/resume the live Omega Archaeologist → Guardian workflow and save a checkpoint. |
 | `validate --fix-sha SHA --test-path REL --test-file PATH [--repo PATH]` | Replay a candidate through baseline checks, identical-test checks, and deterministic revision triplet verification. |
+| `sonar [--repo PATH] [--commit SHA]` | Analyze a pinned commit in a disposable checkout and query its exact quality gate. Defaults to repository `HEAD`. |
 | `report [--events PATH]` | Summarize a JSONL event file. |
 | `help` | Print command usage. |
 
 `check-config` reports Docker target-test runtime/image readiness separately from
-authenticated Tirion isolation and real SonarQube analysis. The first is implemented as
-a source-level Docker executor but remains unavailable until Docker and the pinned image
-are present. `validate` stays blocked until both target execution and authenticated
-Tirion isolation are available. A successful `workflow` is not candidate verification,
-and a `validate` result is not a SonarQube result.
+authenticated Tirion isolation and SonarQube account configuration. `sonar` runs the
+installed scanner against a disposable checkout of one exact Git commit, waits for
+processing, and retrieves that analysis's gate by analysis ID; configuration alone is
+never reported as a pass. `validate` stays blocked until both target execution and
+authenticated Tirion isolation are available. A successful `workflow` is not candidate
+verification, and a `validate` result is not a SonarQube result.
 
 ## Architecture (planned)
 

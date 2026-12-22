@@ -55,7 +55,7 @@ test('CLI rejects unsafe run IDs before starting an Omega workflow', () => {
   assert.match(result.stderr, /Run ID must contain/);
 });
 
-test('check-config reports that target isolation and Sonar analysis are unavailable', () => {
+test('check-config reports target isolation blocked and Sonar integration not yet run', () => {
   const result = runCli(['check-config']);
   assert.equal(result.status, 2);
   const report = JSON.parse(result.stdout);
@@ -67,9 +67,9 @@ test('check-config reports that target isolation and Sonar analysis are unavaila
   assert.match(report.tirionExecution.reason, /OCI image or credential-safe provider egress broker/);
   assert.equal(report.targetTestExecutor.status === 'ready' || report.targetTestExecutor.status === 'blocked', true);
   assert.match(report.targetTestExecutor.image, /node:24\.16\.0-bookworm-slim@sha256:/);
-  assert.equal(report.sonar.analysis.integrated, false);
+  assert.equal(report.sonar.analysis.integrated, true);
   assert.equal(report.sonar.analysis.status, 'not_run');
-  assert.match(report.sonar.analysis.reason, /does not invoke a SonarQube scanner or API/);
+  assert.match(report.sonar.analysis.reason, /no live analysis has been run/);
 });
 
 test('CLI refuses target verification until authenticated Tirion isolation is integrated', () => {

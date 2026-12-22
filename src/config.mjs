@@ -284,6 +284,8 @@ export function loadConfig({ env = process.env, envFile = resolve(process.cwd(),
       hostUrl: (merged.SONAR_HOST_URL || 'https://sonarcloud.io').trim(),
       organization: (merged.SONAR_ORGANIZATION || '').trim(),
       projectKey: (merged.SONAR_PROJECT_KEY || '').trim(),
+      scannerBin: (merged.SONAR_SCANNER_BIN || 'sonar-scanner').trim(),
+      qualityGateTimeoutSec: parsePositiveInt(merged.SONAR_QUALITY_GATE_TIMEOUT_SEC, 300, 10),
       hasToken: Boolean(merged.SONAR_TOKEN && merged.SONAR_TOKEN.trim())
     },
     hasGithubToken: Boolean(merged.GITHUB_TOKEN && merged.GITHUB_TOKEN.trim()),
