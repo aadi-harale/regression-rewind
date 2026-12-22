@@ -108,11 +108,10 @@ missing Sonar organization/project/token settings. The `.env.example` now shows
 `node:test`; the local `.env` was not edited.
 
 Project-side improvements now expose two additional fail-closed facts in
-`check-config`: isolated target execution is `blocked` because no OS-level executor
-is integrated, and Sonar analysis is `not_run` because the CLI has no scanner/API
-integration. CLI `validate` now refuses to execute target tests until an isolated
-executor is integrated. These checks need no credentials and do not alter a quality
-gate.
+`check-config`: isolated target execution is `blocked` because authenticated Tirion
+isolation is not integrated, and Sonar analysis is `not_run` until an account is
+configured and the explicit `sonar` command is run. CLI `validate` remains blocked until
+authenticated Tirion isolation is integrated. These checks do not alter a quality gate.
 
 Concrete remaining steps:
 
@@ -122,16 +121,15 @@ Concrete remaining steps:
    actually installed/configured. Then verify `check-config` and make a real
    `workflow` call, recording its actual events/checkpoint. Do not put credentials in
    this report or commit them.
-2. Implement and test an OS-level isolated executor for both Tirion and target test
-   processes: disposable read-only source, a narrowly writable new-test location,
-   sanitized credentials, network restrictions, allowlisted commands, and timeouts.
-   The local `tirion doctor` output said the OpenAI provider is not configured, so no
-   authenticated headless Tirion model call is claimed. The shell sandbox used for
-   this historical replay is not an integration in the standalone CLI.
-3. Add a real SonarQube scanner/API invocation pinned to the candidate commit SHA,
-   parse and persist the actual quality-gate result, and configure organization,
-   project key, and token only in local/CI secrets. Do not treat configuration or a
-   pending analysis as a pass.
+2. Finish a real authenticated OS-isolated Tirion worker executor with a disposable
+   read-only source, a narrowly writable new-test location, provider-only credentials,
+   network restrictions, allowlisted commands, and timeouts. The Docker executor covers
+   target tests only. No authenticated Tirion model call is claimed.
+3. The CLI now has a SonarScanner/API integration pinned to a disposable checkout of
+   one exact commit and queries the quality gate for that analysis ID. Configure the
+   organization, project key, scanner executable, host URL, and token locally; no live
+   analysis or quality-gate result has yet been obtained. Do not treat configuration or
+   a pending analysis as a pass.
 
 No target lint rules were weakened, and no SonarQube pass is claimed.
 
@@ -147,8 +145,8 @@ Authenticated Tirion remains blocked: no Tirion OCI image or credential-safe pro
 2. Pull and inspect the exact pinned Node image above locally. The executor itself never pulls an image and refuses to run if this digest is not present.
 3. Select and provision a Tirion OCI image plus a provider-only egress/credential broker that cannot expose credentials to Tirion tools or target code. No provider credentials are forwarded by the Docker target-test executor.
 4. Configure `OMEGA_MODEL` and its matching provider credential only in the approved local secret store, then verify a genuine live Omega call.
-5. Implement and configure a real SonarQube scanner/API integration and credentials; no analysis or quality pass is claimed.
+5. Configure SonarQube organization/project/token and an installed SonarScanner executable, then run `node scripts/run-rewind.mjs sonar --repo <authorized-path>` and retain the actual commit SHA and quality-gate result. No live analysis or quality pass is claimed.
 
-Final verification after all code changes: `npm.cmd test` ran outside the Tirion shell sandbox — **40 passed, 0 failed, 0 skipped**. The suite included Docker executor policy tests; no Docker runtime or container was available, so no target code was executed in a container. The executor tests used a fake runtime runner to verify argument construction, policy refusal, credential removal, no-network/read-only flags, and timeout cleanup. The verifier's test-only host executor is used only for generated local fixture repositories, never as a production fallback.
+Verification recorded from normal Windows Command Prompt by the user: the updated `npm test` suite passed **44/44**; `node scripts\docker-integration-smoke.mjs` had previously printed PASS for the pinned-container isolation check and 15-second timeout/container cleanup. The smoke uses the real Docker executor against a disposable fixture. This is separate from Tirion-shell `npm.cmd test` runs that fail four Git fixture checkouts before the executor runs. No live Omega, authenticated Tirion, or SonarQube analysis is claimed.
 
-The actual `node scripts/run-rewind.mjs check-config` result was exit 2: target path and allowlist are unset; `OMEGA_MODEL` is unset; Docker reports `docker_cli_missing`; authenticated Tirion isolation and Sonar analysis are blocked/not integrated; Sonar organization, project key, and token are unset. `node scripts/run-rewind.mjs validate` exited 1 with `Authenticated Tirion isolation is not integrated; the Docker target-test executor alone does not satisfy the validate gate.`
+A prior `node scripts/run-rewind.mjs check-config` result was exit 2 with missing target path/allowlist, Omega model, and Sonar organization/project/token. `validate` remains blocked by missing authenticated Tirion isolation even when Docker target-test execution is available. The Sonar command is integrated, but no live analysis or gate result has been obtained.
