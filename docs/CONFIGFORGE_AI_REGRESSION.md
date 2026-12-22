@@ -145,8 +145,26 @@ Authenticated Tirion remains blocked: no Tirion OCI image or credential-safe pro
 2. Pull and inspect the exact pinned Node image above locally. The executor itself never pulls an image and refuses to run if this digest is not present.
 3. Select and provision a Tirion OCI image plus a provider-only egress/credential broker that cannot expose credentials to Tirion tools or target code. No provider credentials are forwarded by the Docker target-test executor.
 4. Configure `OMEGA_MODEL` and its matching provider credential only in the approved local secret store, then verify a genuine live Omega call.
-5. Configure SonarQube organization/project/token and an installed SonarScanner executable, then run `node scripts/run-rewind.mjs sonar --repo <authorized-path>` and retain the actual commit SHA and quality-gate result. No live analysis or quality pass is claimed.
+5. The live Sonar analysis for the exact target commit is recorded below. No token is included in this report.
 
-Verification recorded from normal Windows Command Prompt by the user: the updated `npm test` suite passed **44/44**; `node scripts\docker-integration-smoke.mjs` had previously printed PASS for the pinned-container isolation check and 15-second timeout/container cleanup. The smoke uses the real Docker executor against a disposable fixture. This is separate from Tirion-shell `npm.cmd test` runs that fail four Git fixture checkouts before the executor runs. No live Omega, authenticated Tirion, or SonarQube analysis is claimed.
+Verification recorded from normal Windows Command Prompt by the user: the updated `npm test` suite passed **44/44**; `node scripts\docker-integration-smoke.mjs` had previously printed PASS for the pinned-container isolation check and 15-second timeout/container cleanup. The smoke uses the real Docker executor against a disposable fixture. This is separate from Tirion-shell `npm.cmd test` runs that fail four Git fixture checkouts before the executor runs. No live Omega or authenticated Tirion model call is claimed; the actual Sonar analysis is recorded below.
 
-A prior `node scripts/run-rewind.mjs check-config` result was exit 2 with missing target path/allowlist, Omega model, and Sonar organization/project/token. `validate` remains blocked by missing authenticated Tirion isolation even when Docker target-test execution is available. The Sonar command is integrated, but no live analysis or gate result has been obtained.
+### Live SonarQube analysis evidence
+
+- Project: `aadi-harale_configforge_ai` (organization `aadi-harale`)
+- Target repository: `runs/configforge_ai-14551371ddb34dd19f787e0486947d5b`
+- Target commit: `51f9e524f011c3773ef060929f8cc8d9e02abb8a`
+- Sonar analysis ID: `d6d3bbe8-0f2f-4728-8594-6846c1249838`
+- Compute Engine task ID: `AaKewSV0DimosCo7dRgB` — `SUCCESS`
+- Quality gate for that analysis ID: `OK`
+
+| Condition | Comparator | Threshold | Actual | Status |
+| --- | --- | ---: | ---: | --- |
+| `new_reliability_rating` | `GT` | 1 | 1 | `OK` |
+| `new_security_rating` | `GT` | 1 | 1 | `OK` |
+| `new_maintainability_rating` | `GT` | 1 | 1 | `OK` |
+| `new_security_hotspots_reviewed` | `LT` | 100 | 100.0 | `OK` |
+
+The generated regression test `frontend/test/api-url-regression.test.cjs` was **not included** in this analysis: it exists as an untracked file in the checkout, and `git ls-tree -r` for the target commit contains no `frontend/test` files. No token is recorded.
+
+A prior `node scripts/run-rewind.mjs check-config` result was exit 2 with missing target path/allowlist, Omega model, and Sonar organization/project/token. `validate` remains blocked by missing authenticated Tirion isolation even when Docker target-test execution is available. The Sonar command is integrated and the live result below is confirmed by Sonar's analysis, task, and quality-gate APIs.
