@@ -37,8 +37,12 @@ Commands:
   report [--events PATH]        Summarize a JSONL event log
   help                          Show this help
 
+Read-only six-hour local Omega shift (does not run target code):
+  node scripts/run-omega-shift.mjs --run-id ID
+  node scripts/run-omega-shift.mjs --run-id ID --resume
+
 Repository commands require REWIND_ALLOWED_REPO_ROOTS to explicitly allow the target.
-Publishing is disabled by default. This CLI does not run a six-hour shift or claim SonarQube results.`;
+Publishing is disabled by default. The shift does not satisfy the validate isolation gate or run target code.`;
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;

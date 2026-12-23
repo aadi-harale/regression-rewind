@@ -66,7 +66,8 @@ publisher must reconcile stable operation identities.
    a read-only checkout mount, and no target credentials. Docker is not installed here,
    so the pinned image has not been locally inspected or run. `validate` remains blocked
    until a credential-safe isolated Tirion executor is integrated too; target tests are
-   never run on the host as a fallback.
+   never run on the host as a fallback. The separate six-hour local-Ollama shift reads Git
+   history/diffs only and does not run target code or satisfy `validate` isolation.
 5. `report` summarizes JSONL evidence. SonarQube and PR publication are not wired as
    passing/ready operations; publishing remains disabled and no quality result is
    inferred from configuration.
@@ -92,6 +93,7 @@ Run `npm run rewind -- <command> [flags]` or `node scripts/run-rewind.mjs <comma
 | `check-config` | Report model, target, allowlist, run directory, and Sonar configuration readiness. |
 | `scan --repo PATH [--ref REF] [--limit N]` | Inspect single-parent historical fix candidates; requires the explicit path allowlist. |
 | `workflow [--summary TEXT] [--run-id ID] [--resume]` | Run/resume the live Omega Archaeologist → Guardian workflow and save a checkpoint. |
+| `npm run omega:shift -- --run-id ID [--resume]` | Run/resume a six-hour local-Ollama read-only commit-risk review; supports `--duration-ms`, `--poll-interval-ms`, `--limit`, and `--stop-after-reviews` for tests/demos. |
 | `validate --fix-sha SHA --test-path REL --test-file PATH [--repo PATH]` | Replay a candidate through baseline checks, identical-test checks, and deterministic revision triplet verification. |
 | `sonar [--repo PATH] [--commit SHA]` | Analyze a pinned commit in a disposable checkout and query its exact quality gate. Defaults to repository `HEAD`. |
 | `report [--events PATH]` | Summarize a JSONL event file. |
@@ -102,8 +104,12 @@ authenticated Tirion isolation and SonarQube account configuration. `sonar` runs
 installed scanner against a disposable checkout of one exact Git commit, waits for
 processing, and retrieves that analysis's gate by analysis ID; configuration alone is
 never reported as a pass. `validate` stays blocked until both target execution and
-authenticated Tirion isolation are available. A successful `workflow` is not candidate
-verification, and a `validate` result is not a SonarQube result.
+authenticated Tirion isolation are available. The six-hour shift requires an allowed
+`REWIND_REPO_PATH`, explicit `REWIND_ALLOWED_REPO_ROOTS`, and a local `ollama:` model in
+`.env`; it writes `runs/<ID>/events.jsonl`, `shift-state.json`, per-commit checkpoints,
+and `morning-report.md`. `Ctrl+C` stops after the current review and persists a resumable
+checkpoint; restart using the same ID and `--resume`. A successful `workflow` or shift is
+not candidate verification, and a `validate` result is not a SonarQube result.
 
 ## Architecture (planned)
 
