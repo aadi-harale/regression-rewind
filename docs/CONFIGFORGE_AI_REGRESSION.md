@@ -97,7 +97,7 @@ After the CLI readiness changes:
   `NtCreateDirectoryObject` error.
 - `npm.cmd test` outside the sandbox: **31 passed, 0 failed**.
 
-No six-hour shift, PR publication, SonarQube analysis, or live Omega call occurred.
+No six-hour shift or PR publication occurred. At the time this earlier status was recorded, no live Omega call had occurred; later keyless local Ollama smoke evidence is recorded below.
 
 ## Actual CLI readiness and next steps
 
@@ -144,10 +144,10 @@ Authenticated Tirion remains blocked: no Tirion OCI image or credential-safe pro
 1. Install Docker Desktop or another Docker CLI connected to the local default engine; do not use a remote Docker context.
 2. Pull and inspect the exact pinned Node image above locally. The executor itself never pulls an image and refuses to run if this digest is not present.
 3. Select and provision a Tirion OCI image plus a provider-only egress/credential broker that cannot expose credentials to Tirion tools or target code. No provider credentials are forwarded by the Docker target-test executor.
-4. Configure `OMEGA_MODEL` and its matching provider credential only in the approved local secret store, then verify a genuine live Omega call.
+4. The user later verified a genuine keyless local Ollama call with the separate live Omega smoke command; that external evidence is recorded below. This does not satisfy authenticated Tirion isolation.
 5. The live Sonar analysis for the exact target commit is recorded below. No token is included in this report.
 
-Verification recorded from normal Windows Command Prompt by the user: the updated `npm test` suite passed **44/44**; `node scripts\docker-integration-smoke.mjs` had previously printed PASS for the pinned-container isolation check and 15-second timeout/container cleanup. The smoke uses the real Docker executor against a disposable fixture. This is separate from Tirion-shell `npm.cmd test` runs that fail four Git fixture checkouts before the executor runs. No live Omega or authenticated Tirion model call is claimed; the actual Sonar analysis is recorded below.
+Verification recorded from normal Windows Command Prompt by the user: the updated `npm test` suite passed **44/44** at the time; a later `npm test` passed **47/47** (recorded below). `node scripts\docker-integration-smoke.mjs` had previously printed PASS for the pinned-container isolation check and 15-second timeout/container cleanup. The smoke uses the real Docker executor against a disposable fixture. Separate Tirion-shell `npm.cmd test` runs fail four Git fixture checkouts before the executor runs. A live keyless Omega call is now recorded below; no authenticated Tirion model call or full isolated workflow is claimed.
 
 ### Live SonarQube analysis evidence
 
@@ -167,4 +167,18 @@ Verification recorded from normal Windows Command Prompt by the user: the update
 
 The generated regression test `frontend/test/api-url-regression.test.cjs` was **not included** in this analysis: it exists as an untracked file in the checkout, and `git ls-tree -r` for the target commit contains no `frontend/test` files. No token is recorded.
 
-A prior `node scripts/run-rewind.mjs check-config` result was exit 2 with missing target path/allowlist, Omega model, and Sonar organization/project/token. `validate` remains blocked by missing authenticated Tirion isolation even when Docker target-test execution is available. The Sonar command is integrated and the live result below is confirmed by Sonar's analysis, task, and quality-gate APIs.
+A prior `node scripts/run-rewind.mjs check-config` result was exit 2 with missing target path/allowlist, Omega model, and Sonar organization/project/token. `validate` remains blocked by missing authenticated Tirion isolation even when Docker target-test execution is available. The Sonar command is integrated and the live result above is confirmed by Sonar's analysis, task, and quality-gate APIs.
+
+### External live local Omega smoke evidence
+
+The user reported this successful run from normal Windows Command Prompt; no tokens or credentials are recorded:
+
+- Command: `npm run smoke:omega:live`
+- Model: `ollama:qwen2.5-coder:7b`
+- Start: `2026-12-23T09:19:51.709Z`
+- Completion: `2026-12-23T09:20:00.007Z`
+- Elapsed: `8297 ms`
+- Actual response: `OLLLAMA_LIVE_OK`
+- User also reported `npm test`: **47/47 passed** in that normal Command Prompt run.
+
+This is one direct local model call only. It does not execute target code and is not evidence that the authenticated Tirion isolation gate or the full isolated workflow ran.

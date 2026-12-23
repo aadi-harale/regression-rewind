@@ -37,7 +37,8 @@ export function createOmegaProviderRegistry({
   }
 
   const provider = createProviderFromModel(status.model, {
-    apiKey: env[status.activeKeyName]
+    env,
+    ...(status.activeKeyName ? { apiKey: env[status.activeKeyName] } : {})
   });
   registry.register(provider);
   return {

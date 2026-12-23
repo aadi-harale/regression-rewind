@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "smoke:omega": "node --test test/omega-checkpoint.test.mjs",
+    "smoke:omega:live": "node scripts/live-omega-smoke.mjs",
     "rewind": "node scripts/run-rewind.mjs"
   },
   "keywords": [

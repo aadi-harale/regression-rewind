@@ -77,6 +77,15 @@ test('loadConfig keeps publishing disabled by default and detects missing model 
   assert.throws(() => loadConfig({ env: { REWIND_TEST_RUNNER: 'bash' }, envFile: null }), /Unsupported REWIND_TEST_RUNNER/);
 });
 
+test('local Ollama model is keyless but rejects non-loopback hosts', () => {
+  const cfg = loadConfig({ env: { OMEGA_MODEL: 'ollama:qwen2.5-coder:7b' }, envFile: null });
+  assert.equal(cfg.providerStatus.configured, true);
+  assert.equal(cfg.providerStatus.activeKeyName, null);
+  const remote = loadConfig({ env: { OMEGA_MODEL: 'ollama:qwen2.5-coder:7b', OLLAMA_HOST: 'https://example.invalid' }, envFile: null });
+  assert.equal(remote.providerStatus.configured, false);
+  assert.match(remote.providerStatus.reason, /local loopback/);
+});
+
 test('policy allows only new regression test files and quarantines production or config edits', () => {
   const dir = mkdtempSync(join(tmpdir(), 'rewind-pol-'));
   const qDir = join(dir, 'quarantine');

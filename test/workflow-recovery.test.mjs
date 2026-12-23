@@ -5,13 +5,23 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { scriptedModel } from '@future-agi/omega-core/testing';
 import { JsonlLogger } from '../src/logging.mjs';
-import { ProviderConfigurationError } from '../src/omega-providers.mjs';
+import { ProviderConfigurationError, createOmegaProviderRegistry } from '../src/omega-providers.mjs';
 import {
   PIPELINE_STAGES,
   runAgentHandoffWorkflow,
   runCheckpointedPipeline,
   runWithTransientRetry
 } from '../src/workflow.mjs';
+
+test('keyless local Ollama provider registry honors only local configuration', () => {
+  const local = createOmegaProviderRegistry({ omegaModel: 'ollama:qwen2.5-coder:7b', env: {} });
+  assert.equal(local.mode, 'live');
+  assert.equal(local.modelId, 'ollama:qwen2.5-coder:7b');
+  assert.throws(
+    () => createOmegaProviderRegistry({ omegaModel: 'ollama:qwen2.5-coder:7b', env: { OLLAMA_HOST: 'https://example.invalid' } }),
+    error => error instanceof ProviderConfigurationError
+  );
+});
 
 test('runAgentHandoffWorkflow fails closed when live provider credentials are missing', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'rewind-wf-nocred-'));

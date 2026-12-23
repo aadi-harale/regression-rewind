@@ -58,7 +58,8 @@ const VENDOR_KEY_BY_PREFIX = Object.freeze({
   groq: ['GROQ_API_KEY'],
   mistral: ['MISTRAL_API_KEY'],
   cohere: ['COHERE_API_KEY'],
-  azure: ['AZURE_OPENAI_API_KEY']
+  azure: ['AZURE_OPENAI_API_KEY'],
+  ollama: []
 });
 
 export function isSecretKey(key) {
@@ -212,8 +213,17 @@ export function detectModelProviderStatus(omegaModel, env = process.env) {
   }
   const colonIdx = model.indexOf(':');
   const vendor = colonIdx > 0 ? model.slice(0, colonIdx).toLowerCase() : 'openai';
-  const expectedKeys = VENDOR_KEY_BY_PREFIX[vendor] ?? [];
-  if (expectedKeys.length === 0) {
+  const expectedKeys = VENDOR_KEY_BY_PREFIX[vendor];
+  if (vendor === 'ollama' && env.OLLAMA_HOST && !/^(https?:\/\/)?(localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d{1,5})?\/?$/i.test(env.OLLAMA_HOST.trim())) {
+    return {
+      configured: false,
+      model,
+      vendor,
+      expectedKeyNames: [],
+      reason: 'OLLAMA_HOST must point to a local loopback address for the live smoke.'
+    };
+  }
+  if (expectedKeys === undefined) {
     return {
       configured: false,
       model,
@@ -223,6 +233,16 @@ export function detectModelProviderStatus(omegaModel, env = process.env) {
     };
   }
   const matchedKey = expectedKeys.find(name => typeof env[name] === 'string' && env[name].trim().length > 0);
+  if (vendor === 'ollama') {
+    return {
+      configured: true,
+      model,
+      vendor,
+      expectedKeyNames: [],
+      activeKeyName: null,
+      reason: null
+    };
+  }
   if (!matchedKey) {
     return {
       configured: false,
